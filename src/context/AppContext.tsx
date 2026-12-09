@@ -70,6 +70,7 @@ interface AppContextValue extends PersistedState {
   setDnaMode: (mode: DnaMode) => void
   toggleSpotify: () => void
   addScanHistoryEntry: (input: Omit<ScanHistoryEntry, 'id' | 'scannedAt'>) => void
+  removeScanHistoryEntry: (id: string) => void
 }
 
 const AppContext = createContext<AppContextValue | null>(null)
@@ -223,6 +224,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }))
   }, [])
 
+  const removeScanHistoryEntry = useCallback<AppContextValue['removeScanHistoryEntry']>((id) => {
+    setState((prev) => ({ ...prev, scanHistory: prev.scanHistory.filter((e) => e.id !== id) }))
+  }, [])
+
   // derived: challenge progress (computed live from collection/digLog) + auto XP grant on completion
   const challenges = useMemo<Challenge[]>(() => {
     const newArtists = weeklyNewArtistCount(state.collection)
@@ -287,6 +292,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setDnaMode,
     toggleSpotify,
     addScanHistoryEntry,
+    removeScanHistoryEntry,
   }
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>
