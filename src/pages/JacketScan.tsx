@@ -1,10 +1,12 @@
-import { ArrowLeft, Camera, ExternalLink, History, Loader2, Music2, RotateCcw } from 'lucide-react'
+import { ArrowLeft, Camera, Check, ExternalLink, History, Loader2, Music2, Plus, RotateCcw } from 'lucide-react'
 import { useCallback, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Card } from '../components/ui'
+import { XpToast } from '../components/XpToast'
 import { useApp } from '../context/AppContext'
 import { GUIDE_RATIO, getGuideRect, useAutoCapture } from '../lib/useAutoCapture'
 import { useCamera } from '../lib/useCamera'
+import type { Genre } from '../types'
 
 interface QuickResult {
   recognized: boolean
@@ -98,11 +100,25 @@ function ErrorDetails({ detail }: { detail: string }) {
   )
 }
 
+function normalizeKey(artist: string, title: string) {
+  return `${artist.trim().toLowerCase()}\u0000${title.trim().toLowerCase()}`
+}
+
+/** Map the free-text genre from the scan to the app's Genre union. */
+function mapGenre(text: string): Genre {
+  const g = text.toLowerCase()
+  if (/new\s*jack/.test(g)) return 'New Jack Swing'
+  if (/r\s*&\s*b|rnb|r'n'b/.test(g)) return '90s R&B'
+  if (/hip|rap/.test(g)) return 'Hip-Hop'
+  if (/soul|funk/.test(g)) return 'Soul/Funk'
+  return 'Others'
+}
+
 const MAX_DIMENSION = 1024
 const THUMBNAIL_DIMENSION = 160
 
 export function JacketScan() {
-  const { addScanHistoryEntry } = useApp()
+  const { addScanHistoryEntry, collection, addRecord } = useApp()
   const navigate = useNavigate()
   const videoRef = useRef<HTMLVideoElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -122,6 +138,26 @@ export function JacketScan() {
   const [youtubeLoading, setYoutubeLoading] = useState(false)
 
   const sheetOpen = quick !== null
+
+  const recordArtist = (detail?.artist || quick?.artist || '').trim()
+  const recordTitle = (detail?.title || quick?.title || '').trim()
+  const isAdded =
+    recordArtist !== '' &&
+    recordTitle !== '' &&
+    collection.some((r) => normalizeKey(r.artist, r.title) === normalizeKey(recordArtist, recordTitle))
+
+  function addToCollection() {
+    if (!recordArtist || !recordTitle || isAdded) return
+    const year = parseInt(detail?.releaseYear ?? '', 10)
+    addRecord({
+      artist: recordArtist,
+      title: recordTitle,
+      format: 'LP',
+      genre: mapGenre(detail?.genre ?? ''),
+      label: detail?.label || undefined,
+      year: Number.isNaN(year) ? undefined : year,
+    })
+  }
 
   const camera = useCamera(videoRef)
   const cameraError = camera.error
@@ -547,7 +583,26 @@ export function JacketScan() {
             )}
           </div>
 
-          <footer className="shrink-0 border-t border-white/10 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
+          <footer className="flex shrink-0 flex-col gap-2 border-t border-white/10 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
+            {isAdded ? (
+              <Link
+                to="/collection"
+                className="flex w-full items-center justify-center gap-2 rounded-xl border border-fuchsia-400/40 bg-fuchsia-500/10 py-3.5 text-sm font-semibold text-fuchsia-200"
+              >
+                <Check className="size-4" />
+                追加済み・コレクションを見る
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={addToCollection}
+                disabled={!recordArtist || !recordTitle}
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-fuchsia-500 py-3.5 text-sm font-semibold text-white shadow-lg shadow-fuchsia-950/40 disabled:opacity-40"
+              >
+                <Plus className="size-4" />
+                マイコレクションに追加
+              </button>
+            )}
             <button
               type="button"
               onClick={scanNext}
@@ -557,6 +612,7 @@ export function JacketScan() {
               次のジャケットをスキャン
             </button>
           </footer>
+          <XpToast />
         </div>
       )}
     </div>
