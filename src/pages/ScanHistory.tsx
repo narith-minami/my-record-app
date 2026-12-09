@@ -74,7 +74,7 @@ export function ScanHistory() {
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="アーティスト・タイトル・ジャンルなどで検索"
+              placeholder="キーワードで検索"
               className="w-full rounded-xl border border-white/10 bg-white/5 py-2 pl-9 pr-3 text-sm outline-none placeholder:text-white/30 focus:border-fuchsia-400/50"
             />
           </div>
